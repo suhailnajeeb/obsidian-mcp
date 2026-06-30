@@ -7,6 +7,7 @@ from pathlib import Path
 from datetime import datetime, timedelta
 from ..utils.filesystem import get_vault
 from ..utils import is_markdown_file
+from ..utils.privacy import is_note_restricted
 from .link_management import get_backlinks, get_outgoing_links
 
 logger = logging.getLogger(__name__)
@@ -66,6 +67,10 @@ async def find_orphaned_notes(
         try:
             # Read note to get full information
             note = await vault.read_note(path)
+            
+            # Skip restricted notes silently
+            if is_note_restricted(note.metadata.tags):
+                continue
             
             # Check age if threshold is set
             if date_threshold and note.metadata.modified:

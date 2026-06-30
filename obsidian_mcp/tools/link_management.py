@@ -5,6 +5,7 @@ import asyncio
 from typing import List, Optional, Dict, Set, Tuple
 from ..utils.filesystem import get_vault
 from ..utils import is_markdown_file
+from ..utils.privacy import require_note_accessible, filter_restricted_results
 from ..utils.validation import validate_note_path
 
 
@@ -244,6 +245,9 @@ async def get_backlinks(
     except FileNotFoundError:
         raise FileNotFoundError(f"Note not found: {path}")
     
+    # Privacy check: deny if target note is restricted
+    require_note_accessible(note.metadata.tags)
+    
     # Build notes index
     notes_index = await build_vault_notes_index(vault)
     all_note_paths = list(set(notes_index.values()))  # Use set to get unique paths
@@ -408,6 +412,9 @@ async def get_outgoing_links(
         note = await vault.read_note(path)
     except FileNotFoundError:
         raise FileNotFoundError(f"Note not found: {path}")
+    
+    # Privacy check: deny if source note is restricted
+    require_note_accessible(note.metadata.tags)
     
     content = note.content
     

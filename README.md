@@ -1083,6 +1083,29 @@ Use 'created' to find notes by creation date, 'modified' for last edit date
 - Large files are rejected to prevent memory exhaustion
 - Path validation prevents access to system files
 
+### Privacy Filter (Opt-in)
+
+Restrict AI access to notes tagged with specific frontmatter tags by setting the
+`OBSIDIAN_DENY_TAGS` environment variable:
+
+```bash
+export OBSIDIAN_DENY_TAGS="private,secret"
+```
+
+When set, notes whose frontmatter `tags` contain any matching value are:
+
+| Operation | Behavior |
+|-----------|----------|
+| Read (`read_note`, `get_note_info`, `view_note_images`) | Error (blocked) |
+| Write (`update_note`, `delete_note`, `edit_note_section`, `move_note`, `rename_note`) | Error (blocked) |
+| Tag operations (`add_tags`, `remove_tags`, `update_tags`) | Error (blocked) |
+| Search (`search_notes`, `search_by_date`, `search_by_property`, `search_by_regex`) | Silently excluded from results |
+| Links (`get_backlinks`, `get_outgoing_links`) | Error if target/source is restricted |
+
+- **Default: disabled** — if the variable is not set, no filtering occurs
+- Supports hierarchical tags: `visibility/private` matches deny tag `private`
+- Custom error message: `OBSIDIAN_DENY_MESSAGE` (default: `"Access denied: note is restricted"`)
+
 ## Development
 
 ### Code Style
@@ -1288,6 +1311,11 @@ Set these environment variables to customize behavior:
 ```bash
 # Set logging level (default: INFO, options: DEBUG, INFO, WARNING, ERROR)
 export OBSIDIAN_LOG_LEVEL=DEBUG
+
+# Restrict AI access to notes with specific frontmatter tags (comma-separated, default: disabled)
+export OBSIDIAN_DENY_TAGS="private"
+# Custom error message when access is denied (optional)
+export OBSIDIAN_DENY_MESSAGE="This note is private"
 ```
 
 The search index is stored in your vault at `.obsidian/mcp-search-index.db`.

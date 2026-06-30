@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from ..utils.filesystem import get_vault
 from ..utils import is_markdown_file
+from ..utils.privacy import filter_restricted_results
 from ..utils.validation import (
     validate_search_query,
     validate_context_length,
@@ -478,6 +479,9 @@ async def search_notes(
             merged_results.sort(key=lambda x: x.get("score", 0), reverse=True)
             results = merged_results[:max_results]
         
+        # Filter out restricted notes
+        results = await filter_restricted_results(vault, results)
+        
         # Get search metadata if available (for content searches)
         metadata = vault.get_last_search_metadata() if not (query.startswith("tag:") or query.startswith("path:") or query.startswith("property:")) else None
         
@@ -620,6 +624,9 @@ async def search_by_date(
         # Sort by date (most recent first)
         formatted_results.sort(key=lambda x: x["date"], reverse=True)
         
+        # Filter out restricted notes
+        formatted_results = await filter_restricted_results(vault, formatted_results)
+        
         # Return standardized search results structure
         return {
             "results": formatted_results,
@@ -732,6 +739,9 @@ async def search_by_property(
             except:
                 # Fall back to string sort
                 results.sort(key=lambda x: str(x.get("property_value", "")))
+        
+        # Filter out restricted notes
+        results = await filter_restricted_results(vault, results)
         
         # Return standardized search results structure
         return {
@@ -1080,6 +1090,9 @@ async def search_by_regex(
                 formatted_result["matches"].append(match_info)
             
             formatted_results.append(formatted_result)
+        
+        # Filter out restricted notes
+        formatted_results = await filter_restricted_results(vault, formatted_results)
         
         # Return standardized search results structure
         return {

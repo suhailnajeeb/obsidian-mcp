@@ -6,6 +6,7 @@ from fastmcp import Context
 from ..utils.filesystem import get_vault
 from ..utils import validate_note_path, sanitize_path, is_markdown_file
 from ..utils.validation import validate_tags
+from ..utils.privacy import is_note_restricted, require_note_accessible, get_deny_message
 from ..models import Note, NoteMetadata, Tag
 from ..constants import ERROR_MESSAGES
 
@@ -107,6 +108,9 @@ async def move_note(
             raise ValueError(
                 f"Multiple notes found with name '{source_filename}'. Please specify the full path:\n  - {matches_str}"
             )
+    
+    # Privacy check: deny move of restricted notes
+    require_note_accessible(source_note.metadata.tags)
     
     # Extract filenames to check if name is changing
     source_filename = source_path.split('/')[-1]
@@ -322,6 +326,9 @@ async def rename_note(
             raise ValueError(
                 f"Multiple notes found with name '{old_filename}'. Please specify the full path:\n  - {matches_str}"
             )
+    
+    # Privacy check: deny rename of restricted notes
+    require_note_accessible(source_note.metadata.tags)
     
     # Now that we have the actual paths, extract directory and filename
     old_dir = '/'.join(old_path.split('/')[:-1]) if '/' in old_path else ''
@@ -748,6 +755,9 @@ async def add_tags(
     except FileNotFoundError:
         raise FileNotFoundError(ERROR_MESSAGES["note_not_found"].format(path=path))
     
+    # Privacy check: deny tag modification on restricted notes
+    require_note_accessible(note.metadata.tags)
+    
     # Parse frontmatter and update tags
     content = note.content
     updated_content = _update_frontmatter_tags(content, tags, "add")
@@ -829,6 +839,9 @@ async def update_tags(
         note = await vault.read_note(path)
     except FileNotFoundError:
         raise FileNotFoundError(ERROR_MESSAGES["note_not_found"].format(path=path))
+    
+    # Privacy check: deny tag modification on restricted notes
+    require_note_accessible(note.metadata.tags)
     
     # Store previous tags
     previous_tags = note.metadata.tags.copy() if note.metadata.tags else []
@@ -922,6 +935,9 @@ async def remove_tags(
     except FileNotFoundError:
         raise FileNotFoundError(ERROR_MESSAGES["note_not_found"].format(path=path))
     
+    # Privacy check: deny tag modification on restricted notes
+    require_note_accessible(note.metadata.tags)
+    
     # Parse frontmatter and update tags
     content = note.content
     updated_content = _update_frontmatter_tags(content, tags, "remove")
@@ -1008,6 +1024,9 @@ async def get_note_info(
                 "error": "Note not found"
             }
         }
+    
+    # Privacy check: deny access if note is tagged as restricted
+    require_note_accessible(note.metadata.tags)
     
     # Calculate statistics
     content = note.content
@@ -1512,6 +1531,15 @@ async def batch_update_properties(
                 results['errors'].append({
                     'path': note_path,
                     'error': 'Note not found'
+                })
+                results['failed'] += 1
+                continue
+            
+            # Privacy check: skip restricted notes
+            if is_note_restricted(note.metadata.tags):
+                results['errors'].append({
+                    'path': note_path,
+                    'error': get_deny_message()
                 })
                 results['failed'] += 1
                 continue
