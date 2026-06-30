@@ -3,9 +3,11 @@
 import re
 import base64
 from typing import List, Optional
-from fastmcp import Context, Image
+from fastmcp import Context
+from fastmcp.utilities.types import Image
 from ..utils.filesystem import get_vault
 from ..utils import validate_note_path, sanitize_path
+from ..utils.privacy import require_note_accessible
 from ..constants import ERROR_MESSAGES
 
 
@@ -56,6 +58,9 @@ async def view_note_images(
         note = await vault.read_note(path)
     except FileNotFoundError:
         raise FileNotFoundError(ERROR_MESSAGES["note_not_found"].format(path=path))
+    
+    # Privacy check: deny access if note is tagged as restricted
+    require_note_accessible(note.metadata.tags)
     
     # Extract image references
     wiki_pattern = r'!\[\[([^]]+\.(?:png|jpg|jpeg|gif|webp|svg|bmp|ico))\]\]'

@@ -7,6 +7,7 @@ from fastmcp import Context
 from ..utils.filesystem import get_vault
 from ..utils import validate_note_path, sanitize_path
 from ..utils.validation import validate_content
+from ..utils.privacy import require_note_accessible
 from ..models import Note
 from ..constants import ERROR_MESSAGES
 
@@ -58,6 +59,9 @@ async def read_note(
         note = await vault.read_note(path)
     except FileNotFoundError:
         raise FileNotFoundError(ERROR_MESSAGES["note_not_found"].format(path=path))
+    
+    # Privacy check: deny access if note is tagged as restricted
+    require_note_accessible(note.metadata.tags)
     
     # Return standardized CRUD success structure
     return {
@@ -308,6 +312,10 @@ async def update_note(
         note_exists = False
         existing_note = None
     
+    # Privacy check: deny modification of restricted notes
+    if note_exists:
+        require_note_accessible(existing_note.metadata.tags)
+    
     if not note_exists:
         if create_if_not_exists:
             # Create the note
@@ -419,6 +427,9 @@ async def edit_note_section(
         note_content = existing_note.content
     except FileNotFoundError:
         raise FileNotFoundError(ERROR_MESSAGES["note_not_found"].format(path=path))
+    
+    # Privacy check: deny modification of restricted notes
+    require_note_accessible(existing_note.metadata.tags)
     
     # Parse the section identifier to extract heading level and text
     heading_match = re.match(r'^(#{1,6})\s+(.+)$', section_identifier)
@@ -567,6 +578,14 @@ async def delete_note(path: str, ctx: Optional[Context] = None) -> dict:
         ctx.info(f"Deleting note: {path}")
     
     vault = get_vault()
+    
+    # Privacy check: read note first to verify it's not restricted
+    try:
+        note = await vault.read_note(path)
+    except FileNotFoundError:
+        raise FileNotFoundError(ERROR_MESSAGES["note_not_found"].format(path=path))
+    
+    require_note_accessible(note.metadata.tags)
     
     try:
         await vault.delete_note(path)

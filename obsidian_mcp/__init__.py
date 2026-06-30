@@ -5,7 +5,7 @@ through direct filesystem access. Features include note CRUD operations,
 advanced search with persistent indexing, tag management, and link analysis.
 """
 
-__version__ = "2.0.0"
+__version__ = "2.2.0"
 __author__ = "Nate Strong"
 __email__ = "nathanstrong.fx@gmail.com"
 
